@@ -1,5 +1,4 @@
-# Engineering Black Box (Level 2 Workspace)
-
-This directory is reserved for **Level 2 — The Black Box & Efficiency Challenge**.
-
-Once Level 2 unlocks (after passing `npm run validate -- --level 1`), open `assessment/level-02/TASK.md` and inspect `assessment/level-02/shift-records/`. Save your structured handover (`handover.json`, `handover.md`, Python lookup script, `store.js`, SQLite, etc.) in this folder.
+# Black Box: start here
+Read `handover.md` (human/LLM readable). The source of truth is `handover.json`.
+Query it: `node candidate/black-box/store.cjs facts | outdated | check | actions | find <text>`.
+Add a persistent note: `node candidate/black-box/store.cjs add-note "your text"`. It writes to disk and regenerates `handover.md`.

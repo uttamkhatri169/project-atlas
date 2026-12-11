@@ -9,16 +9,18 @@
  * Set DEBUG = true once to print the real shape of env (useful if a field name differs).
  */
 const DEBUG = false;
-const SPEED = 0.7;
-const SLOW = 0.25;
+// ---- Level 2 efficiency knobs (each one is an A/B experiment; see OPTIMIZATION_NOTES.md) ----
+const SPEED = 1.0;            // transit moves (limit is 1.0, never above)
+const SLOW = 0.5;             // vertical descend/lift (was 0.25)
+const RETREAT_AFTER_RELEASE = false;   // skip the final lift if validate still passes
 const BOX_H = 0.08;
 const MARGINS = [0.02, 0.01, 0.0];       // try generous clearance first, then relax
-const HOVERS = [0.12, 0.18, 0.26];       // hover heights above grasp/place point
+const HOVERS = [0.09, 0.15, 0.24];       // hover heights above grasp/place point
 const MAX_GRASP_TRIES = 4;
 
 const GX = steps(0.20, 0.65, 0.075);
 const GY = steps(-0.60, 0.60, 0.10);
-const GZ = steps(0.15, 0.75, 0.15);
+const GZ = steps(0.15, 0.75, 0.075);   // finer Z levels help gaps under overhead ducts
 
 function steps(a, b, s) { const o = []; for (let v = a; v <= b + 1e-9; v += s) o.push(+v.toFixed(4)); return o; }
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
@@ -196,7 +198,8 @@ export async function runMission(tools, context = {}) {
   // ---------- PICK ----------
   let held = false, yaw = 0, tcpOffset = [0, 0, 0];
   for (let attempt = 1; attempt <= MAX_GRASP_TRIES && !held; attempt++) {
-    tools.openGripper();
+    const gs = (tools.inspectGripper().data || {}).state;
+    if (gs !== 'open') tools.openGripper();
     const first = readPose();
     yaw = normYaw(first.yaw);
     const h = travelWithHover(first.p, yaw);
@@ -213,7 +216,7 @@ export async function runMission(tools, context = {}) {
       continue;
     }
     held = true;
-    const lift = linear([fine.p[0], fine.p[1], fine.p[2] + 0.14], yaw);
+    const lift = linear([fine.p[0], fine.p[1], fine.p[2] + 0.10], yaw);
     if (!lift.ok) throw new Error('lift failed: ' + lift.code);
   }
   if (!held) throw new Error('could not secure EM-01 after ' + MAX_GRASP_TRIES + ' tries');
@@ -232,10 +235,10 @@ export async function runMission(tools, context = {}) {
   if (!down.ok) throw new Error('descend to place failed: ' + down.code + ' ' + (down.message || ''));
   const rel = tools.openGripper();
   if (!rel.ok) throw new Error('release failed: ' + rel.code);
-  linear([tcpTarget[0], tcpTarget[1], tcpTarget[2] + hh], yaw);
+  if (RETREAT_AFTER_RELEASE) linear([tcpTarget[0], tcpTarget[1], tcpTarget[2] + hh], yaw);
 
   return {
-    controller: 'grid-astar-v1',
+    controller: 'grid-astar-v2-fast',
     scenarioId: env.scenarioId,
     seed: context.seed ?? env.seed,
     missionStatus: tools.getMissionStatus().data,
